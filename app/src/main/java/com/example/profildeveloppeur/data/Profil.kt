@@ -7,7 +7,9 @@ data class Competence(
     val niveau: String
 )
 
+// id : identifiant unique du projet (utilisé pour les favoris et comme clé de liste)
 data class Projet(
+    val id: Int,
     val titre: String,
     val description: String,
     val technologies: List<String>,
@@ -47,28 +49,39 @@ val profilZakariya = Profil(
     ),
     projets = listOf(
         Projet(
+            id = 1,
             titre = "Qoul",
             description = "Application de commande en ligne pour les restaurants : carte, panier et suivi des commandes.",
             technologies = listOf("Vue.js", "Node.js", "PostgreSQL"),
             annee = "2025"
         ),
         Projet(
+            id = 2,
             titre = "Product Explorer",
-            description = "Écran d'accueil Compose qui affiche un catalogue de produits avec un écran de détail.",
+            description = "Catalogue de produits en Compose : recherche, filtres, favoris, ViewModel et StateFlow.",
             technologies = listOf("Kotlin", "Compose"),
             annee = "2026"
         ),
         Projet(
+            id = 3,
             titre = "Quiz ESGI",
             description = "Application de quiz en temps réel réalisée en équipe pendant le Master.",
             technologies = listOf("React", "WebSocket"),
             annee = "2026"
         ),
         Projet(
+            id = 4,
             titre = "Alternance Ypok",
             description = "Développement de fonctionnalités web et maintenance d'applications métier.",
             technologies = listOf("Java", "Spring Boot"),
             annee = "2024 – aujourd'hui"
+        ),
+        Projet(
+            id = 5,
+            titre = "GreetingCard",
+            description = "Premiers écrans Compose : composables, previews et composants réutilisables.",
+            technologies = listOf("Kotlin", "Compose"),
+            annee = "2026"
         )
     )
 )
@@ -90,6 +103,7 @@ val profilSarah = Profil(
     ),
     projets = listOf(
         Projet(
+            id = 1,
             titre = "Boutique en ligne",
             description = "Site e-commerce complet pour une marque de vêtements.",
             technologies = listOf("Next.js", "Stripe"),

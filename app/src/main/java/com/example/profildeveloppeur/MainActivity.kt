@@ -7,8 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
-import com.example.profildeveloppeur.data.profilZakariya
-import com.example.profildeveloppeur.ui.EcranProfil
+import com.example.profildeveloppeur.ui.ProfilContainer
 import com.example.profildeveloppeur.ui.theme.ProfilDeveloppeurTheme
 
 class MainActivity : ComponentActivity() {
@@ -18,8 +17,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             ProfilDeveloppeurTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    EcranProfil(
-                        profil = profilZakariya,
+                    ProfilContainer(
                         onContactClick = {
                             // pas de vraie action pour l'instant (plus tard : ouvrir un email)
                         },

@@ -1,121 +1,140 @@
-# Profil développeur – Amélioration UI (Jetpack Compose)
+# Profil développeur interactif
 
-Deuxième version de mon application **Profil développeur**, retravaillée avec les notions du chapitre
-**Compose UI** : composants fondamentaux, layouts, listes `LazyColumn` / `LazyRow`, cartes réutilisables
-et Material Design 3 avec un thème clair et un thème sombre.
+Troisième version de mon application **Profil développeur** (Kotlin + Jetpack Compose), rendue
+interactive avec la gestion de l'état : `remember`, State Hoisting, `ViewModel` et `StateFlow`.
 
-> La première version (devoir précédent) est dans un autre dépôt :
-> [profil-developpeur-compose](https://github.com/oqzak92/profil-developpeur-compose)
+> Versions précédentes (dépôts conservés pour la notation) :
+> [profil-developpeur-compose](https://github.com/oqzak92/profil-developpeur-compose) et
+> [profil-developpeur-ui-compose](https://github.com/oqzak92/profil-developpeur-ui-compose)
 
-| Clair | Sombre |
-|---|---|
-| ![Écran clair](screenshots/profil-clair.png) | ![Écran sombre](screenshots/profil-sombre.png) |
-| ![Écran clair – bas](screenshots/profil-clair-bas.png) | ![Écran sombre – bas](screenshots/profil-sombre-bas.png) |
+## Captures d'écran
 
-## Description
+| Projets et favoris | Recherche + favoris uniquement (sombre) | Contact affiché (état local) |
+|---|---|---|
+| ![Favoris](screenshots/profil-favoris.png) | ![Recherche](screenshots/recherche-favoris-sombre.png) | ![Contact](screenshots/contact-affiche.png) |
 
-L'application affiche le profil d'un développeur sur un seul écran qui défile :
+## Description de l'application
 
-- un **en-tête** avec l'avatar (et un badge de disponibilité superposé), le **nom**, le **rôle**,
-  une **courte description** et la disponibilité ;
-- une liste horizontale de **compétences** (nom + niveau) ;
-- une liste de **projets et expériences** (titre, année, description, technologies) ;
-- une **zone de contact** avec l'email, la localisation et le portfolio en lecture seule ;
-- deux **actions** : « Portfolio » et « Contacter » (callbacks vides pour l'instant).
+L'application affiche mon profil (en-tête, compétences, projets, contact) et devient un petit
+portfolio interactif. L'utilisateur peut maintenant :
 
-Toutes les données sont **locales**, écrites en Kotlin dans `data/Profil.kt` (`profilZakariya` et un
-deuxième profil fictif `profilSarah` utilisé dans une preview). Pas d'API, de ViewModel, de Navigation
-ni de stockage local.
+- **rechercher un projet** par titre, technologie, description ou année ; la liste se met à jour à
+  chaque lettre tapée (bouton ✕ pour effacer la recherche) ;
+- **ajouter ou retirer un projet des favoris** avec le cœur de chaque carte (cœur plein = favori) ;
+- **afficher uniquement les favoris** avec le filtre « Favoris uniquement » ;
+- voir le **nombre de projets affichés** (« 1 projet affiché », « 5 projets affichés »), qui suit la
+  recherche et le filtre ; un message s'affiche si aucun projet ne correspond ;
+- **afficher ou masquer les informations de contact** (email, localisation, portfolio).
 
-### Organisation du code
+Les données restent locales (`data/Profil.kt`). Chaque projet a maintenant un `id`.
+
+## États gérés par l'application
+
+État principal, dans `ProfilUiState` (géré par le ViewModel) :
+
+| État | Type | Rôle |
+|---|---|---|
+| `profil` | `Profil` | données du développeur (locales) |
+| `recherche` | `String` | texte du champ de recherche |
+| `favorisUniquement` | `Boolean` | filtre « favoris uniquement » actif ou non |
+| `projetsFavoris` | `Set<Int>` | identifiants des projets favoris |
+| `projetsAffiches` | `List<Projet>` | liste filtrée réellement affichée |
+
+État local, dans `ZoneContact` : `afficherContact` (`Boolean`).
+
+## État local
+
+> Quel état avez-vous conservé directement dans un composable et pourquoi ?
+
+J'ai gardé `afficherContact` dans le composable `ZoneContact`, avec
+`rememberSaveable { mutableStateOf(false) }`. Il sert seulement à afficher ou masquer les
+coordonnées dans cette carte : aucune autre partie de l'écran n'en a besoin et il ne change pas les
+données de l'application. C'est un simple état d'interface, donc il n'a pas sa place dans le
+ViewModel. J'utilise `rememberSaveable` plutôt que `remember` pour que la carte reste ouverte après
+une rotation de l'écran.
+
+## State Hoisting
+
+> Pourquoi votre composable d'écran principal peut-il être considéré comme stateless ?
+
+`EcranProfil` ne crée aucun état principal : il ne contient ni `remember` pour la recherche ou les
+favoris, ni référence au ViewModel. Il reçoit tout en paramètres (`recherche`, `favorisUniquement`,
+`projetsFavoris`, `projetsAffiches`…) et signale chaque action avec un callback
+(`onRechercheChange`, `onFiltreFavorisClick`, `onFavoriClick`, `onEffacerRecherche`). L'état a été
+« remonté » au-dessus de lui : les données descendent, les événements remontent. C'est pour ça que
+les previews peuvent l'afficher dans n'importe quel état, juste en changeant les paramètres.
+
+## ViewModel
+
+> Quel est le rôle de votre ViewModel dans cette application ?
+
+`ProfilViewModel` gère l'état principal de l'écran et les actions associées. Il contient le
+`ProfilUiState`, et une fonction par action de l'utilisateur : `onRechercheChange`, `onFavoriClick`,
+`onFiltreFavorisClick`, `onEffacerRecherche`. Après chaque action, il recalcule la liste des projets
+affichés (fonction privée `avecProjetsFiltres()`, qui combine recherche et filtre favoris). Il ne
+dépend pas de Compose, et son état survit à la rotation de l'écran.
+
+## StateFlow
+
+> Comment l'interface est-elle informée lorsqu'un état change ?
+
+Dans le ViewModel, l'état est dans un `MutableStateFlow` **privé** (`_uiState`) : lui seul peut le
+modifier. Il expose une version **publique en lecture seule** : `uiState = _uiState.asStateFlow()`.
+Quand l'utilisateur fait une action, le ViewModel crée un nouvel état avec
+`_uiState.update { it.copy(...) }`. Le `StateFlow` publie alors cette nouvelle valeur. Dans
+`ProfilContainer`, `viewModel.uiState.collectAsState()` observe ce flux : à chaque nouvelle valeur,
+Compose recompose l'écran avec le nouvel état, et l'interface se met à jour toute seule.
+
+```
+EcranProfil --(événement)--> ProfilViewModel --(nouvel état, StateFlow)--> ProfilContainer --> EcranProfil
+```
+
+## Organisation du code
 
 ```
 app/src/main/java/com/example/profildeveloppeur/
-├── MainActivity.kt                   // Scaffold + EcranProfil
-├── data/Profil.kt                    // data classes Profil, Competence, Projet + données locales
-├── ui/EcranProfil.kt                 // écran principal (LazyColumn) + previews de l'écran
-├── ui/components/ProfilComposants.kt // composables réutilisables + previews des composants
-└── ui/theme/                         // Color.kt, Theme.kt, Type.kt, Shape.kt
+├── MainActivity.kt                    // Scaffold + ProfilContainer
+├── data/Profil.kt                     // data classes Profil, Competence, Projet (avec id) + données locales
+├── ui/ProfilUiState.kt                // état de l'écran
+├── ui/ProfilViewModel.kt              // ViewModel + StateFlow
+├── ui/EcranProfil.kt                  // ProfilContainer, EcranProfil (stateless), previews
+├── ui/components/ProfilComposants.kt  // composables réutilisables
+└── ui/theme/                          // Color.kt, Theme.kt, Type.kt, Shape.kt
 ```
 
-## Composants Compose utilisés
-
-| Composant | Où |
+| Élément | Rôle |
 |---|---|
-| `Text` | nom, rôle, description, titres de section, contenu des cartes |
-| `Button` / `OutlinedButton` | actions « Contacter » et « Portfolio » (`ZoneContact`) |
-| `Icon` | badge de l'avatar, titres de section, `SkillCard`, année des projets, champs de contact, bouton |
-| `Image` | avatar (`painterResource(R.drawable.avatar_placeholder)`, découpé en cercle avec `clip(CircleShape)`) |
-| `Card` | `EnTeteProfil`, `SkillCard`, `ProjectCard`, `ZoneContact` |
-| `OutlinedTextField` (`readOnly = true`) | `ChampInfo` : email, localisation, portfolio |
-| `Surface` | fond de l'écran, `BadgeDisponibilite`, `TechnologyChip`, badge de l'avatar |
-| `Scaffold` | dans `MainActivity`, son `innerPadding` est transmis à la `LazyColumn` |
-
-Composables réutilisables créés : `AvatarAvecBadge`, `EnTeteProfil`, `BadgeDisponibilite`,
-`TitreSection`, `SkillCard`, `TechnologyChip`, `ProjectCard`, `ChampInfo`, `ZoneContact`, `EcranProfil`.
-Chacun reçoit ses données en paramètre et un `modifier: Modifier = Modifier`.
-
-## Layouts utilisés
-
-- **`Column`** : structure verticale de chaque carte (en-tête, compétence, projet, contact) ;
-- **`Row`** : avatar + nom/rôle, icône + titre de section, titre + année d'un projet, chips de
-  technologies, les deux boutons côte à côte (avec `Modifier.weight(1f)`) ;
-- **`Box`** : `AvatarAvecBadge`, le badge (✓ ou ✗) est superposé en bas à droite de l'image avec
-  `Modifier.align(Alignment.BottomEnd)` ;
-- **`Spacer`** : espaces horizontaux (`width`) et verticaux (`height`) entre les éléments ;
-- **`Surface`** : fond de l'écran en `colorScheme.background`, badge de disponibilité, chips ;
-- **`LazyColumn`** / **`LazyRow`** : voir ci-dessous.
-
-## Listes avec LazyColumn et LazyRow
-
-- **`LazyColumn`** (dans `EcranProfil`) : c'est le conteneur de tout l'écran. Elle contient des
-  `item { }` pour l'en-tête, les titres de section et la zone de contact, et
-  `items(profil.projets, key = { it.titre }) { ProjectCard(it) }` pour la **liste des projets**.
-  Une seule liste qui défile évite une `Column` + `verticalScroll`, et seuls les éléments visibles
-  sont composés. `contentPadding` gère les marges et le padding du `Scaffold`,
-  `verticalArrangement = Arrangement.spacedBy(12.dp)` espace les éléments.
-- **`LazyRow`** (dans un `item` de la `LazyColumn`) : la **liste des compétences** défile
-  horizontalement, chaque élément est une `SkillCard`. Une liste horizontale dans une liste verticale
-  ne pose pas de problème de mesure (les deux sens de défilement sont différents).
-- Chaque élément est affiché par un **composable réutilisable** (`SkillCard`, `ProjectCard`), avec une
-  `key` stable.
-
-## Choix du thème (Material Design 3)
-
-- **Couleurs** (`Color.kt`, `Theme.kt`) : je garde l'identité de mon projet **Qoul** (vert `#0BC167`).
-  Deux `ColorScheme` sont définis : `lightColorScheme` (fond gris très clair, cartes blanches) et
-  `darkColorScheme` (fond presque noir, cartes gris foncé, conteneurs vert foncé). Le thème suit le
-  système (`isSystemInDarkTheme()`) ; les couleurs dynamiques d'Android 12 sont désactivées pour garder
-  la même identité partout.
-- Dans les composables, **aucune couleur n'est écrite en dur** : tout passe par
-  `MaterialTheme.colorScheme` (`primary`, `primaryContainer`, `secondaryContainer`, `surface`,
-  `surfaceVariant`, `outline`, `error`/`errorContainer` pour un profil indisponible…), donc le mode
-  sombre fonctionne automatiquement.
-- **Typographie** (`Type.kt`) : `headlineSmall` pour le nom, `titleLarge` pour les titres de section,
-  `titleMedium` pour les titres de carte, `bodyMedium` pour les textes, `labelMedium` pour les chips et
-  niveaux.
-- **Formes** (`Shape.kt`) : `small` 8 dp (chips), `medium` 12 dp (compétences, badge, champs),
-  `large` 20 dp (grandes cartes), utilisées via `MaterialTheme.shapes`.
+| `ProfilViewModel` | gère l'état principal et les actions (recherche, favoris, filtre) |
+| `ProfilUiState` | regroupe tout l'état principal de l'écran dans une `data class` |
+| `ProfilContainer` | récupère le ViewModel (`viewModel()`), collecte le `StateFlow` et passe valeurs et callbacks à l'écran |
+| `EcranProfil` | écran principal stateless (une `LazyColumn`) |
+| `ProjectCard` | carte d'un projet, avec le bouton favori (stateless) |
+| `BarreRecherche` | champ de recherche avec bouton pour l'effacer |
+| `BarreFiltres` | `FilterChip` « Favoris uniquement » + nombre de projets affichés |
+| `MessageAucunProjet` | message quand aucun projet ne correspond |
+| `ZoneContact` | coordonnées avec l'état local afficher / masquer |
+| `EnTeteProfil`, `SkillCard`, `TechnologyChip`, `TitreSection` | composants repris de la version précédente |
 
 ## Previews
 
-- `PreviewEcranClair` : l'écran complet en thème clair ;
-- `PreviewEcranSombre` : l'écran complet en thème sombre (`uiMode = UI_MODE_NIGHT_YES`) ;
-- `PreviewEcranAutreProfil` : un autre profil, indisponible (badge et conteneur rouges) ;
-- `PreviewSkillCard` et `PreviewProjectCard` : les composants seuls.
+Les previews utilisent directement `EcranProfil` (stateless), sans ViewModel :
+
+- `PreviewEcranTousLesProjets` : recherche vide, tous les projets affichés, aucun favori (clair) ;
+- `PreviewEcranRechercheFavoris` : recherche « Compose », filtre favoris activé, plusieurs favoris
+  (sombre) ;
+- `PreviewEcranAucunResultat` : recherche sans résultat, avec le message de liste vide.
+
+## Tests réalisés (émulateur)
+
+- recherche « kotlin » → seuls les projets Kotlin restent, le compteur se met à jour ;
+- ajout puis retrait d'un favori (le cœur change) ;
+- filtre « Favoris uniquement » : 5 → 2 projets ; retirer un favori avec le filtre actif le fait
+  disparaître (message « Aucun projet favori… ») ;
+- bouton ✕ : la recherche est effacée, 5 projets affichés ;
+- « Afficher les informations de contact » puis « Masquer » ;
+- thème clair et sombre.
 
 ## Lancer le projet
 
-Ouvrir le dossier dans Android Studio puis lancer la configuration `app`
-(ou `./gradlew assembleDebug`).
-
-## Quelles notions du chapitre Compose UI avez-vous réutilisées dans cette application ?
-
-J'ai réutilisé les **composants fondamentaux** (`Text`, `Button`, `Icon`, `Image`, `Card`,
-`OutlinedTextField` en lecture seule) et les **layouts** (`Column`, `Row`, `Box` pour superposer le
-badge sur l'avatar, `Spacer`, `Surface`). J'ai remplacé la boucle `for` de la première version par des
-**listes modernes** : une `LazyColumn` pour l'écran et les projets, et une `LazyRow` pour les
-compétences, chaque élément étant affiché par une **carte réutilisable** (`SkillCard`, `ProjectCard`).
-Enfin, j'ai appliqué **Material Design 3** : un `colorScheme` clair et sombre, une typographie et des
-formes personnalisées utilisées partout via `MaterialTheme`, avec des previews pour vérifier les deux
-rendus.
+Ouvrir le dossier dans Android Studio et lancer la configuration `app` (ou `./gradlew assembleDebug`).
+Aucune API, base de données ni navigation : les données sont locales.
